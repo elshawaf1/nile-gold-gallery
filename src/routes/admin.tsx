@@ -7,7 +7,11 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import {
+  BookOpen,
+  ClipboardList,
   Coins,
+  History,
+  Landmark,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -40,6 +44,18 @@ const NAV = [
   { to: "/admin/prices", key: "admin.nav.prices", icon: Coins, exact: false },
   { to: "/admin/orders", key: "admin.nav.orders", icon: MessageCircle, exact: false },
   { to: "/admin/settings", key: "admin.nav.settings", icon: Settings, exact: false },
+] as const;
+
+const LEDGER_NAV = [
+  { to: "/admin/ledger", key: "admin.ledger.nav.dashboard", icon: BookOpen, exact: true },
+  {
+    to: "/admin/ledger/operations",
+    key: "admin.ledger.nav.operations",
+    icon: ClipboardList,
+    exact: false,
+  },
+  { to: "/admin/ledger/safe", key: "admin.ledger.nav.safe", icon: Landmark, exact: false },
+  { to: "/admin/ledger/history", key: "admin.ledger.nav.history", icon: History, exact: false },
 ] as const;
 
 function AdminLayout() {
@@ -95,6 +111,25 @@ function AdminLayout() {
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2">
           {NAV.map((item) => {
+            const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
+                  active
+                    ? "bg-gold/15 text-gold-strong"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                )}
+              >
+                <item.icon className="size-4" />
+                {t(item.key)}
+              </Link>
+            );
+          })}
+          <span aria-hidden className="mx-1 my-2 w-px shrink-0 bg-border" />
+          {LEDGER_NAV.map((item) => {
             const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);
             return (
               <Link

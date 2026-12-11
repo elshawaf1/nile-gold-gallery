@@ -1,105 +1,113 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { DALEELAK_FEED_URL, parseDaleelakRates } from "@/lib/daleelak";
-import { GOLD_BULLION_URL, parseGoldBullionRates } from "@/lib/gold-bullion";
-import { GOLD_RATES, type Karat } from "@/lib/shop";
+import type { Karat } from "@/lib/shop";
 
 export type GoldRatePayload = {
+  /** What a buyer pays — Daleelak's licensed-seller price per gram. */
   rates: Record<Karat, number>;
+  /** What a seller receives (Daleelak's buy side); display-only. */
+  buyRates?: Partial<Record<Karat, number>>;
+  /** False only when no Daleelak price has ever been fetched. */
+  available: boolean;
+  /** True when the payload came from a live Daleelak request, false when cached. */
   live: boolean;
   updatedAt: string;
   source: string;
   sellers?: Partial<Record<Karat, string>>;
-  usdPerOunce?: number;
-  usdToEgp?: number;
 };
 
-const TROY_OUNCE_GRAMS = 31.1034768;
-const CACHE_MS = 60 * 1000;
-const GOLD_URL = "https://api.gold-api.com/price/XAU";
-const FX_URL = "https://open.er-api.com/v6/latest/USD";
+// Daleelak refreshes at most about once an hour and asks clients to cache; five
+// minutes keeps the shop fresh while staying well inside the free-tier limits.
+const CACHE_MS = 5 * 60 * 1000;
+const RETRY_DELAY_MS = 350;
+const DALEELAK_CONTACT =
+  process.env["DALEELAK_CONTACT"] ?? "https://github.com/elshawaf1/nile-gold-gallery";
 
 let cache: { at: number; data: GoldRatePayload } | null = null;
+let lastKnown: { etag: string; data: GoldRatePayload } | null = null;
+let hydration: Promise<void> | null = null;
+let retryAfter = 0;
 
-function numericValue(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string") {
-    const trimmed = value.replace(/[,\s]/g, "").trim();
-    if (!trimmed) return null;
-    const parsed = Number(trimmed);
-    return Number.isFinite(parsed) ? parsed : null;
+/**
+ * Load the persisted Daleelak snapshot once per process. It is used for
+ * conditional requests and as the last-known-good fallback, so the storefront
+ * keeps showing Daleelak prices across restarts and transient outages.
+ */
+function hydrate() {
+  if (!hydration) {
+    hydration = (async () => {
+      try {
+        const { readGoldCache } = await import("@/server/gold-cache.server");
+        const stored = readGoldCache();
+        if (!stored) return;
+        lastKnown = {
+          etag: stored.etag ?? "",
+          data: { ...stored.data, available: true, live: false },
+        };
+      } catch (error) {
+        console.error("[gold-rates] Could not read the persisted snapshot:", error);
+      }
+    })();
   }
-  return null;
+  return hydration;
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    headers: { accept: "application/json" },
+async function requestDaleelak(): Promise<GoldRatePayload> {
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "user-agent": "AlSafaAlMarwa/1.0 (+https://github.com/elshawaf1/nile-gold-gallery)",
+    "x-contact": DALEELAK_CONTACT,
+  };
+  if (lastKnown?.etag) headers["if-none-match"] = lastKnown.etag;
+
+  const response = await fetch(DALEELAK_FEED_URL, {
+    headers,
     signal: AbortSignal.timeout(9000),
   });
-  if (!response.ok) throw new Error(`Upstream responded ${response.status}`);
-  return (await response.json()) as T;
-}
 
-async function fetchDaleelak(): Promise<GoldRatePayload> {
-  const feed = await fetchJson<unknown>(DALEELAK_FEED_URL);
-  const parsed = parseDaleelakRates(feed);
+  if (response.status === 304 && lastKnown) {
+    const data: GoldRatePayload = { ...lastKnown.data, available: true, live: true };
+    lastKnown = { etag: lastKnown.etag, data };
+    return data;
+  }
+  if (!response.ok) throw new Error(`Daleelak responded ${response.status}`);
+
+  const parsed = parseDaleelakRates(await response.json());
   if (!parsed) throw new Error("Daleelak feed missing gold assets");
-  return {
+
+  const etag = response.headers.get("etag") ?? "";
+  const data: GoldRatePayload = {
     rates: parsed.rates,
+    buyRates: parsed.buyRates,
+    available: true,
     live: true,
     updatedAt: parsed.updatedAt,
     source: "daleelak.com",
     sellers: parsed.sellers,
   };
+  lastKnown = { etag, data };
+  return data;
 }
 
-async function fetchGoldBullion(): Promise<GoldRatePayload> {
-  const response = await fetch(GOLD_BULLION_URL, {
-    headers: { accept: "text/html" },
-    signal: AbortSignal.timeout(9000),
-  });
-  if (!response.ok) throw new Error(`Gold Bullion responded ${response.status}`);
-  const parsed = parseGoldBullionRates(await response.text());
-  if (!parsed) throw new Error("Gold Bullion page did not contain all buy rates");
-  return {
-    rates: parsed.rates,
-    live: true,
-    updatedAt: parsed.updatedAt,
-    source: "goldbullioneg.com",
-  };
-}
-
-async function fetchGlobalSpot(): Promise<GoldRatePayload> {
-  const [gold, fx] = await Promise.all([
-    fetchJson<{ price: number; updatedAt?: string }>(GOLD_URL),
-    fetchJson<{ rates?: Record<string, number> }>(FX_URL),
-  ]);
-
-  const goldPrice = numericValue(gold.price);
-  const usdToEgp = numericValue(fx.rates?.["EGP"]);
-  if (goldPrice === null || usdToEgp === null) throw new Error("Incomplete price payload");
-
-  const gram24 = (goldPrice / TROY_OUNCE_GRAMS) * usdToEgp;
-  return {
-    rates: {
-      "24K": Math.round(gram24),
-      "21K": Math.round((gram24 * 21) / 24),
-      "18K": Math.round((gram24 * 18) / 24),
-    },
-    live: true,
-    updatedAt: gold.updatedAt ?? new Date().toISOString(),
-    source: "gold-api.com",
-    usdPerOunce: Math.round(goldPrice),
-    usdToEgp: Math.round(usdToEgp * 100) / 100,
-  };
+async function fetchDaleelak(): Promise<GoldRatePayload> {
+  try {
+    return await requestDaleelak();
+  } catch (first) {
+    console.error("[gold-rates] Daleelak attempt failed, retrying once:", first);
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    return requestDaleelak();
+  }
 }
 
 /**
  * Gold price per gram in EGP for 18K/21K/24K.
  *
- * Priority: admin manual override → Gold Bullion Egypt buy rates → Daleelak →
- * global spot × USD/EGP → stored fallback rates.
+ * Priority: admin manual override → Daleelak. There is deliberately no
+ * automatic fallback to another provider. If Daleelak cannot be reached, the
+ * last successful Daleelak payload is served (`live: false`) so prices stay
+ * available 24/7; only a first-ever failure reports `available: false`, which
+ * makes the storefront hide prices.
  */
 export const getGoldRates = createServerFn({ method: "GET" }).handler(
   async (): Promise<GoldRatePayload> => {
@@ -109,45 +117,50 @@ export const getGoldRates = createServerFn({ method: "GET" }).handler(
       if (override.enabled) {
         return {
           rates: override.rates,
+          available: true,
           live: false,
           updatedAt: new Date().toISOString(),
           source: "manual",
         };
       }
     } catch {
-      /* fall through to the live feeds */
+      /* fall through to Daleelak */
     }
 
     if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
 
-    try {
-      const data = await fetchGoldBullion();
-      cache = { at: Date.now(), data };
-      return data;
-    } catch (error) {
-      console.error("[gold-rates] Gold Bullion unavailable, trying Daleelak:", error);
+    await hydrate();
+
+    if (retryAfter > Date.now() && lastKnown) {
+      return { ...lastKnown.data, available: true, live: false };
     }
 
     try {
       const data = await fetchDaleelak();
       cache = { at: Date.now(), data };
+      retryAfter = 0;
+      try {
+        const { writeGoldCache } = await import("@/server/gold-cache.server");
+        writeGoldCache(lastKnown?.etag || null, data);
+      } catch (error) {
+        console.error("[gold-rates] Could not persist the Daleelak snapshot:", error);
+      }
       return data;
     } catch (error) {
-      console.error("[gold-rates] Daleelak unavailable, trying global spot:", error);
+      console.error("[gold-rates] Daleelak unavailable:", error);
     }
 
-    try {
-      const data = await fetchGlobalSpot();
-      cache = { at: Date.now(), data };
-      return data;
-    } catch (error) {
-      console.error("[gold-rates] Falling back to stored rates:", error);
-      return {
-        rates: GOLD_RATES,
-        live: false,
-        updatedAt: new Date().toISOString(),
-        source: "fallback",
-      };
+    if (lastKnown) {
+      retryAfter = Date.now() + 30_000;
+      return { ...lastKnown.data, available: true, live: false };
     }
+
+    return {
+      rates: {} as Record<Karat, number>,
+      available: false,
+      live: false,
+      updatedAt: new Date().toISOString(),
+      source: "unavailable",
+    };
   },
 );

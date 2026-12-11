@@ -8,8 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useShop } from "@/lib/catalog";
 import { useGoldRates } from "@/lib/gold-rates";
 import { useI18n } from "@/lib/i18n";
-import { priceOf, type Product } from "@/lib/products";
-import { formatEGP, whatsappLink } from "@/lib/shop";
+import { goldPriceOf, type Product } from "@/lib/products";
+import { formatEGP, karatLabel, whatsappLink } from "@/lib/shop";
 import { trackEnquiry } from "@/server/enquiries";
 import { STATIC_DEMO } from "@/lib/static-demo";
 
@@ -22,16 +22,16 @@ export function QuickView({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { rates } = useGoldRates();
+  const { rates, available } = useGoldRates();
   const { lang, t } = useI18n();
   const shop = useShop();
-  const price = priceOf(product, rates);
+  const price = available ? goldPriceOf(product, rates) : null;
   const title = lang === "ar" ? product.titleAr : product.title;
   const description = lang === "ar" ? product.descriptionAr : product.description;
   const orderText =
     lang === "ar"
-      ? `مرحبًا، مهتم بـ ${product.titleAr} (${product.karat}، ${product.weight} جم). هل متوفر؟`
-      : `Hello, I'm interested in ${product.title} (${product.karat}, ${product.weight}g). Is it available?`;
+      ? `مرحبًا، مهتم بـ ${product.titleAr} (${karatLabel(product.karat, lang)}، ${product.weight} جم). هل متوفر؟`
+      : `Hello, I'm interested in ${product.title} (${karatLabel(product.karat, lang)}, ${product.weight}g). Is it available?`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -49,7 +49,7 @@ export function QuickView({
         </div>
         <div className="flex flex-col gap-3 p-6">
           <p className="eyebrow text-gold-strong">
-            {product.karat} · {product.weight} {t("unit.g")}
+            {karatLabel(product.karat, lang)} · {product.weight} {t("unit.g")}
           </p>
           <p className="font-arabic text-muted-foreground">
             {lang === "ar" ? product.title : product.titleAr}
@@ -58,11 +58,18 @@ export function QuickView({
             {title}
           </DialogTitle>
           <Stars rating={product.rating} reviews={product.reviews} />
-          <p className="text-2xl font-semibold text-gold-strong">{formatEGP(price, lang)}</p>
-          <p className="text-xs text-muted-foreground">
-            {product.weight} {t("unit.g")} × ({formatEGP(rates[product.karat], lang)} +{" "}
-            {formatEGP(product.making, lang)}) · {product.karat}
-          </p>
+          {price !== null ? (
+            <>
+              <p className="text-2xl font-semibold text-gold-strong">{formatEGP(price, lang)}</p>
+              <p className="text-[11px] text-muted-foreground">{t("price.excludesMaking")}</p>
+              <p className="text-xs text-muted-foreground">
+                {product.weight} {t("unit.g")} × {formatEGP(rates[product.karat], lang)} ·{" "}
+                {karatLabel(product.karat, lang)}
+              </p>
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("gold.unavailable")}</p>
+          )}
           <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
             {description}
           </DialogDescription>
@@ -81,7 +88,7 @@ export function QuickView({
                         productTitle: title,
                         karat: product.karat,
                         weight: product.weight,
-                        price,
+                        price: price ?? 0,
                         source: "quick_view",
                       },
                     });

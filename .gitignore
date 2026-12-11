@@ -36,3 +36,6 @@ data/
 .env
 .env.*
 !.env.example
+
+# Source photo originals (large, may contain EXIF); optimized copies live in public/uploads
+image/

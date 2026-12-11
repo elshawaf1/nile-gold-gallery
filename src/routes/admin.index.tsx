@@ -15,7 +15,7 @@ export const Route = createFileRoute("/admin/")({
 
 function Dashboard() {
   const { t, lang } = useI18n();
-  const { rates, live } = useGoldRates();
+  const { rates, available, live } = useGoldRates();
   const stats = useQuery({ queryKey: ["admin", "stats"], queryFn: () => adminStats() });
   const enquiries = useQuery({
     queryKey: ["admin", "enquiries"],
@@ -76,7 +76,9 @@ function Dashboard() {
             {(["24K", "21K", "18K"] as const).map((karat) => (
               <div key={karat} className="rounded-lg border border-border px-2 py-3">
                 <div className="text-xs text-muted-foreground">{karat}</div>
-                <div className="mt-1 text-sm font-semibold">{formatEGP(rates[karat])}</div>
+                <div className="mt-1 text-sm font-semibold">
+                  {available ? formatEGP(rates[karat]) : "—"}
+                </div>
               </div>
             ))}
           </div>

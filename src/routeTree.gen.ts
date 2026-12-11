@@ -19,11 +19,16 @@ import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminPricesRouteImport } from './routes/admin.prices'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
+import { Route as AdminLedgerIndexRouteImport } from './routes/admin.ledger.index'
+import { Route as AdminLedgerOperationsRouteImport } from './routes/admin.ledger.operations'
+import { Route as AdminLedgerSafeRouteImport } from './routes/admin.ledger.safe'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id'
 import { Route as AdminProductsNewRouteImport } from './routes/admin.products.new'
 import { Route as ApiAdminUploadRouteImport } from './routes/api/admin/upload'
 import { Route as ApiUploadsFileRouteImport } from './routes/api/uploads.$file'
+import { Route as AdminLedgerHistoryIndexRouteImport } from './routes/admin.ledger.history.index'
+import { Route as AdminLedgerHistoryDateRouteImport } from './routes/admin.ledger.history.$date'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,6 +80,21 @@ const ProductIdRoute = ProductIdRouteImport.update({
   path: '/product/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminLedgerIndexRoute = AdminLedgerIndexRouteImport.update({
+  id: '/ledger/',
+  path: '/ledger/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLedgerOperationsRoute = AdminLedgerOperationsRouteImport.update({
+  id: '/ledger/operations',
+  path: '/ledger/operations',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLedgerSafeRoute = AdminLedgerSafeRouteImport.update({
+  id: '/ledger/safe',
+  path: '/ledger/safe',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
@@ -100,6 +120,16 @@ const ApiUploadsFileRoute = ApiUploadsFileRouteImport.update({
   path: '/api/uploads/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminLedgerHistoryIndexRoute = AdminLedgerHistoryIndexRouteImport.update({
+  id: '/ledger/history/',
+  path: '/ledger/history/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLedgerHistoryDateRoute = AdminLedgerHistoryDateRouteImport.update({
+  id: '/ledger/history/$date',
+  path: '/ledger/history/$date',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -112,11 +142,16 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/product/$id': typeof ProductIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/ledger/operations': typeof AdminLedgerOperationsRoute
+  '/admin/ledger/safe': typeof AdminLedgerSafeRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/uploads/$file': typeof ApiUploadsFileRoute
+  '/admin/ledger/': typeof AdminLedgerIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
+  '/admin/ledger/history/$date': typeof AdminLedgerHistoryDateRoute
+  '/admin/ledger/history/': typeof AdminLedgerHistoryIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -128,11 +163,16 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/product/$id': typeof ProductIdRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/ledger/operations': typeof AdminLedgerOperationsRoute
+  '/admin/ledger/safe': typeof AdminLedgerSafeRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/uploads/$file': typeof ApiUploadsFileRoute
+  '/admin/ledger': typeof AdminLedgerIndexRoute
   '/admin/products': typeof AdminProductsIndexRoute
+  '/admin/ledger/history/$date': typeof AdminLedgerHistoryDateRoute
+  '/admin/ledger/history': typeof AdminLedgerHistoryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -146,11 +186,16 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/product/$id': typeof ProductIdRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/ledger/operations': typeof AdminLedgerOperationsRoute
+  '/admin/ledger/safe': typeof AdminLedgerSafeRoute
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/api/admin/upload': typeof ApiAdminUploadRoute
   '/api/uploads/$file': typeof ApiUploadsFileRoute
+  '/admin/ledger/': typeof AdminLedgerIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
+  '/admin/ledger/history/$date': typeof AdminLedgerHistoryDateRoute
+  '/admin/ledger/history/': typeof AdminLedgerHistoryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -165,11 +210,16 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/product/$id'
     | '/admin/'
+    | '/admin/ledger/operations'
+    | '/admin/ledger/safe'
     | '/admin/products/$id'
     | '/admin/products/new'
     | '/api/admin/upload'
     | '/api/uploads/$file'
+    | '/admin/ledger/'
     | '/admin/products/'
+    | '/admin/ledger/history/$date'
+    | '/admin/ledger/history/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -181,11 +231,16 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/product/$id'
     | '/admin'
+    | '/admin/ledger/operations'
+    | '/admin/ledger/safe'
     | '/admin/products/$id'
     | '/admin/products/new'
     | '/api/admin/upload'
     | '/api/uploads/$file'
+    | '/admin/ledger'
     | '/admin/products'
+    | '/admin/ledger/history/$date'
+    | '/admin/ledger/history'
   id:
     | '__root__'
     | '/'
@@ -198,11 +253,16 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/product/$id'
     | '/admin/'
+    | '/admin/ledger/operations'
+    | '/admin/ledger/safe'
     | '/admin/products/$id'
     | '/admin/products/new'
     | '/api/admin/upload'
     | '/api/uploads/$file'
+    | '/admin/ledger/'
     | '/admin/products/'
+    | '/admin/ledger/history/$date'
+    | '/admin/ledger/history/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,6 +346,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/ledger/': {
+      id: '/admin/ledger/'
+      path: '/ledger'
+      fullPath: '/admin/ledger/'
+      preLoaderRoute: typeof AdminLedgerIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/ledger/operations': {
+      id: '/admin/ledger/operations'
+      path: '/ledger/operations'
+      fullPath: '/admin/ledger/operations'
+      preLoaderRoute: typeof AdminLedgerOperationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/ledger/safe': {
+      id: '/admin/ledger/safe'
+      path: '/ledger/safe'
+      fullPath: '/admin/ledger/safe'
+      preLoaderRoute: typeof AdminLedgerSafeRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/products/': {
       id: '/admin/products/'
       path: '/products'
@@ -321,6 +402,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUploadsFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/ledger/history/': {
+      id: '/admin/ledger/history/'
+      path: '/ledger/history'
+      fullPath: '/admin/ledger/history/'
+      preLoaderRoute: typeof AdminLedgerHistoryIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/ledger/history/$date': {
+      id: '/admin/ledger/history/$date'
+      path: '/ledger/history/$date'
+      fullPath: '/admin/ledger/history/$date'
+      preLoaderRoute: typeof AdminLedgerHistoryDateRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -331,9 +426,14 @@ interface AdminRouteChildren {
   AdminPricesRoute: typeof AdminPricesRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminLedgerOperationsRoute: typeof AdminLedgerOperationsRoute
+  AdminLedgerSafeRoute: typeof AdminLedgerSafeRoute
   AdminProductsIdRoute: typeof AdminProductsIdRoute
   AdminProductsNewRoute: typeof AdminProductsNewRoute
+  AdminLedgerIndexRoute: typeof AdminLedgerIndexRoute
   AdminProductsIndexRoute: typeof AdminProductsIndexRoute
+  AdminLedgerHistoryDateRoute: typeof AdminLedgerHistoryDateRoute
+  AdminLedgerHistoryIndexRoute: typeof AdminLedgerHistoryIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -343,9 +443,14 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPricesRoute: AdminPricesRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminLedgerOperationsRoute: AdminLedgerOperationsRoute,
+  AdminLedgerSafeRoute: AdminLedgerSafeRoute,
   AdminProductsIdRoute: AdminProductsIdRoute,
   AdminProductsNewRoute: AdminProductsNewRoute,
+  AdminLedgerIndexRoute: AdminLedgerIndexRoute,
   AdminProductsIndexRoute: AdminProductsIndexRoute,
+  AdminLedgerHistoryDateRoute: AdminLedgerHistoryDateRoute,
+  AdminLedgerHistoryIndexRoute: AdminLedgerHistoryIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

@@ -29,6 +29,11 @@ export function formatEGP(value: number, lang: "ar" | "en" = "en") {
   return lang === "ar" ? `${amount} ج.م` : `EGP ${amount}`;
 }
 
+/** Localized karat label: «عيار 21» in Arabic, «21K» in English. */
+export function karatLabel(karat: Karat, lang: "ar" | "en" = "en") {
+  return lang === "ar" ? `عيار ${karat.replace(/K$/i, "")}` : karat;
+}
+
 export function whatsappLink(text: string, number: string = SHOP.whatsapp) {
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }

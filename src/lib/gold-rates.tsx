@@ -2,13 +2,15 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getGoldRates, type GoldRatePayload } from "@/lib/gold-api";
-import { GOLD_RATES, type Karat } from "@/lib/shop";
+import type { Karat } from "@/lib/shop";
 import { STATIC_DEMO, STATIC_DEMO_RATES } from "@/lib/static-demo";
 
 export type GoldRates = Record<Karat, number>;
 
 type GoldRatesValue = {
   rates: GoldRates;
+  buyRates: Partial<Record<Karat, number>>;
+  available: boolean;
   live: boolean;
   updatedAt?: string | undefined;
   source?: string | undefined;
@@ -37,7 +39,9 @@ export function GoldRatesProvider({
 
   const value = useMemo<GoldRatesValue>(
     () => ({
-      rates: query.data?.rates ?? GOLD_RATES,
+      rates: query.data?.rates ?? ({} as GoldRates),
+      buyRates: query.data?.buyRates ?? {},
+      available: query.data?.available ?? false,
       live: query.data?.live ?? false,
       updatedAt: query.data?.updatedAt,
       source: query.data?.source,

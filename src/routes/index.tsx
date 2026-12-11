@@ -2,16 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { X } from "lucide-react";
 
+import { Hero } from "@/components/store/Hero";
 import { ProductCard } from "@/components/store/ProductCard";
-import { PromoCarousel } from "@/components/store/PromoCarousel";
 import { Reveal } from "@/components/store/Reveal";
 import { featuredProducts } from "@/lib/featured-products";
 import { useGoldRates } from "@/lib/gold-rates";
 import { useI18n, type MsgKey } from "@/lib/i18n";
-import { KARATS, priceOf } from "@/lib/products";
+import { KARATS, goldPriceOf } from "@/lib/products";
 import { labelForCategory, labelForRange, useCatalog } from "@/lib/catalog";
 import { searchProducts } from "@/lib/search";
-import { formatEGP, type Karat } from "@/lib/shop";
+import { formatEGP, karatLabel, type Karat } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
 const SORTS: Record<string, MsgKey> = {
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/")({
 function Store() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/" });
-  const { rates } = useGoldRates();
+  const { rates, available } = useGoldRates();
   const { lang, t } = useI18n();
   const { products, categories, priceRanges } = useCatalog();
   const [featuredSeed, setFeaturedSeed] = useState(0);
@@ -80,31 +80,28 @@ function Store() {
     setFeaturedSeed(Math.floor(Math.random() * 2 ** 32));
   }, []);
 
-  const featured = useMemo(
-    () => featuredProducts(products, featuredSeed),
-    [products, featuredSeed],
-  );
+  const bannerSlides = useMemo(() => products.slice(0, 4), [products]);
 
   const results = useMemo(() => {
     const range = price ? priceRanges.find((item) => item.key === price) : undefined;
     let list = searchProducts(products, q ?? "").filter((p) => {
-      const pp = priceOf(p, rates);
+      const pp = goldPriceOf(p, rates);
       return (
         (!category || p.category === category) &&
         (!karat || p.karat === karat) &&
-        (!range || (pp >= range.min && pp < range.max))
+        (!range || !available || (pp >= range.min && pp < range.max))
       );
     });
-    if (sort === "price-asc")
-      list = [...list].sort((a, b) => priceOf(a, rates) - priceOf(b, rates));
-    if (sort === "price-desc")
-      list = [...list].sort((a, b) => priceOf(b, rates) - priceOf(a, rates));
+    if (available && sort === "price-asc")
+      list = [...list].sort((a, b) => goldPriceOf(a, rates) - goldPriceOf(b, rates));
+    if (available && sort === "price-desc")
+      list = [...list].sort((a, b) => goldPriceOf(b, rates) - goldPriceOf(a, rates));
     if (sort === "rating") list = [...list].sort((a, b) => b.rating - a.rating);
     if (sort === "featured" && !q && !category && !karat && !price) {
       list = featuredProducts(list, featuredSeed);
     }
     return list;
-  }, [q, category, karat, price, sort, rates, products, priceRanges, featuredSeed]);
+  }, [q, category, karat, price, sort, rates, available, products, priceRanges, featuredSeed]);
 
   const setKarat = (k?: Karat) => navigate({ search: (prev) => ({ ...prev, karat: k }) });
   const setPrice = (r?: string) => navigate({ search: (prev) => ({ ...prev, price: r }) });
@@ -115,175 +112,162 @@ function Store() {
       ? labelForCategory(categories, category, lang)
       : t("results.all");
 
+  const showHero = !q && !category && !karat && !price;
+  const hasFilters = Boolean(q || category || karat || price);
+
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-10 pt-5">
-      {!q && !category && !karat && !price && <PromoCarousel products={featured} rates={rates} />}
+    <div>
+      {showHero && <Hero slides={bannerSlides} rates={rates} available={available} />}
 
-      <div
-        id="collection"
-        className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]"
-      >
-        {/* Filters (desktop) */}
-        <aside className="hidden space-y-8 lg:block">
-          <FilterGroup title={t("filter.karat")}>
-            <FilterLink active={!karat} onClick={() => setKarat(undefined)}>
-              {t("filter.anyKarat")}
-            </FilterLink>
-            {KARATS.map((k) => (
-              <FilterLink key={k} active={karat === k} onClick={() => setKarat(k)}>
-                {k}{" "}
-                <span className="text-muted-foreground">
-                  · {formatEGP(rates[k], lang)}
-                  {t("unit.perGram")}
-                </span>
-              </FilterLink>
-            ))}
-          </FilterGroup>
-          <FilterGroup title={t("filter.price")}>
-            <FilterLink active={!price} onClick={() => setPrice(undefined)}>
-              {t("filter.anyPrice")}
-            </FilterLink>
-            {priceRanges.map((range) => (
-              <FilterLink
-                key={range.key}
-                active={price === range.key}
-                onClick={() => setPrice(range.key)}
-              >
-                {labelForRange(range, lang)}
-              </FilterLink>
-            ))}
-          </FilterGroup>
-          <FilterGroup title={t("filter.category")}>
-            <Link
-              to="/"
-              search={(prev) => ({ ...prev, category: undefined })}
-              className={filterCls(!category)}
-            >
-              {t("filter.allCategories")}
-            </Link>
-            {categories.map((c) => (
-              <Link
-                key={c.slug}
-                to="/"
-                search={(prev) => ({ ...prev, category: c.slug })}
-                className={filterCls(category === c.slug)}
-              >
-                {labelForCategory(categories, c.slug, lang)}
-              </Link>
-            ))}
-          </FilterGroup>
-          <div className="rounded-2xl border border-gold/20 bg-gold-soft/60 p-4 text-sm">
-            <p className="font-semibold text-gold-strong">{t("pricing.title")}</p>
-            <p className="mt-1 leading-relaxed text-muted-foreground">{t("pricing.desc")}</p>
+      <div id="collection" className="container-page scroll-mt-36 pb-20 pt-10 lg:pt-16">
+        <div className="flex flex-col gap-6 border-b border-border pb-7 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="eyebrow">{t("section.collection")}</p>
+            <h2 className="mt-2 truncate text-3xl font-semibold tracking-tight sm:text-4xl">
+              {heading}
+            </h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {t("results.items", { n: results.length })}
+              <span className="mx-2 text-border">·</span>
+              {t("section.collectionHint")}
+            </p>
           </div>
-        </aside>
-
-        <section className="min-w-0">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
-            <div className="min-w-0">
-              <h2 className="truncate font-sans text-xl font-semibold sm:text-2xl">{heading}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("results.items", { n: results.length })}
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">{t("sort.label")}</span>
-              <select
-                value={sort}
-                onChange={(e) =>
-                  navigate({
-                    search: (prev) => ({
-                      ...prev,
-                      sort: e.target.value === "featured" ? undefined : (e.target.value as SortKey),
-                    }),
-                  })
-                }
-                className="h-9 rounded-lg border border-input bg-card px-2 text-sm"
-              >
-                {Object.entries(SORTS).map(([k, labelKey]) => (
+          <label className="flex shrink-0 items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{t("sort.label")}</span>
+            <select
+              value={sort}
+              onChange={(e) =>
+                navigate({
+                  search: (prev) => ({
+                    ...prev,
+                    sort: e.target.value === "featured" ? undefined : (e.target.value as SortKey),
+                  }),
+                })
+              }
+              className="h-10 rounded-full border border-border bg-transparent px-4 text-sm transition-colors hover:border-gold/50 focus-visible:border-gold focus-visible:outline-none"
+            >
+              {Object.entries(SORTS).map(([k, labelKey]) => {
+                if (!available && (k === "price-asc" || k === "price-desc")) return null;
+                return (
                   <option key={k} value={k}>
                     {t(labelKey)}
                   </option>
-                ))}
-              </select>
-            </label>
-          </div>
+                );
+              })}
+            </select>
+          </label>
+        </div>
 
-          {/* Karat chips (mobile) */}
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-            {([undefined, ...KARATS] as (Karat | undefined)[]).map((k) => (
-              <button
-                key={k ?? "any"}
-                onClick={() => setKarat(k)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors",
-                  karat === k
-                    ? "border-gold bg-gold text-gold-foreground"
-                    : "border-border bg-card",
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <FacetGroup label={t("filter.karat")}>
+            <Facet active={!karat} onClick={() => setKarat(undefined)}>
+              {t("filter.anyKarat")}
+            </Facet>
+            {KARATS.map((k) => (
+              <Facet key={k} active={karat === k} onClick={() => setKarat(k)}>
+                {karatLabel(k, lang)}
+                {available && (
+                  <span className="ms-1.5 text-[11px] text-muted-foreground">
+                    {formatEGP(rates[k], lang)}
+                  </span>
                 )}
-              >
-                {k ?? t("filter.anyKarat")}
-              </button>
+              </Facet>
+            ))}
+          </FacetGroup>
+          {available && (
+            <FacetGroup label={t("filter.price")}>
+              <Facet active={!price} onClick={() => setPrice(undefined)}>
+                {t("filter.anyPrice")}
+              </Facet>
+              {priceRanges.map((range) => (
+                <Facet
+                  key={range.key}
+                  active={price === range.key}
+                  onClick={() => setPrice(range.key)}
+                >
+                  {labelForRange(range, lang)}
+                </Facet>
+              ))}
+            </FacetGroup>
+          )}
+        </div>
+
+        {hasFilters && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {q && (
+              <Chip
+                label={`«${q}»`}
+                onClear={() => navigate({ search: (p) => ({ ...p, q: undefined }) })}
+              />
+            )}
+            {category && (
+              <Chip
+                label={labelForCategory(categories, category, lang)}
+                onClear={() => navigate({ search: (p) => ({ ...p, category: undefined }) })}
+              />
+            )}
+            {karat && <Chip label={karatLabel(karat, lang)} onClear={() => setKarat(undefined)} />}
+            {price && priceRanges.some((r) => r.key === price) && (
+              <Chip
+                label={labelForRange(
+                  priceRanges.find((r) => r.key === price)!,
+                  lang,
+                )}
+                onClear={() => setPrice(undefined)}
+              />
+            )}
+          </div>
+        )}
+
+        {available ? (
+          <p className="mt-4 max-w-2xl text-xs leading-relaxed text-muted-foreground/80">
+            <span className="font-medium text-muted-foreground">{t("pricing.title")}</span>{" "}
+            {t("pricing.desc")}
+          </p>
+        ) : (
+          <p className="mt-4 text-xs text-muted-foreground">{t("gold.unavailable")}</p>
+        )}
+
+        {results.length === 0 ? (
+          <div className="py-24 text-center">
+            {hasFilters ? (
+              <>
+                <p className="text-lg font-medium">{t("results.none")}</p>
+                <Link to="/" className="mt-3 inline-block text-sm text-gold-strong underline">
+                  {t("results.seeAll")}
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="text-lg font-medium">{t("results.emptyTitle")}</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">{t("results.emptyHint")}</p>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
+            {results.map((p, i) => (
+              <Reveal key={p.id} delay={(i % 4) * 60} className="h-full">
+                <ProductCard product={p} />
+              </Reveal>
             ))}
           </div>
-
-          {(q || category || karat) && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {q && (
-                <Chip
-                  label={`«${q}»`}
-                  onClear={() => navigate({ search: (p) => ({ ...p, q: undefined }) })}
-                />
-              )}
-              {category && (
-                <Chip
-                  label={labelForCategory(categories, category, lang)}
-                  onClear={() => navigate({ search: (p) => ({ ...p, category: undefined }) })}
-                />
-              )}
-              {karat && <Chip label={karat} onClear={() => setKarat(undefined)} />}
-            </div>
-          )}
-
-          {results.length === 0 ? (
-            <div className="py-24 text-center">
-              <p className="font-medium">{t("results.none")}</p>
-              <Link to="/" className="mt-2 inline-block text-sm text-gold-strong underline">
-                {t("results.seeAll")}
-              </Link>
-            </div>
-          ) : (
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-              {results.map((p, i) => (
-                <Reveal key={p.id} delay={(i % 4) * 60} className="h-full">
-                  <ProductCard product={p} />
-                </Reveal>
-              ))}
-            </div>
-          )}
-        </section>
+        )}
       </div>
     </div>
   );
 }
 
-function filterCls(active: boolean) {
-  return cn(
-    "block rounded-lg px-2 py-1.5 text-start text-sm transition-colors",
-    active ? "bg-gold-soft font-semibold text-gold-strong" : "hover:bg-muted",
-  );
-}
-
-function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
+function FacetGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <p className="mb-2 text-sm font-semibold">{title}</p>
-      <div className="space-y-0.5">{children}</div>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="eyebrow me-1 shrink-0">{label}</span>
+      {children}
     </div>
   );
 }
 
-function FilterLink({
+function Facet({
   active,
   onClick,
   children,
@@ -293,7 +277,16 @@ function FilterLink({
   children: React.ReactNode;
 }) {
   return (
-    <button onClick={onClick} className={cn(filterCls(active), "w-full")}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition-colors",
+        active
+          ? "border-gold/50 bg-gold-soft text-gold-strong"
+          : "border-border text-muted-foreground hover:border-gold/40 hover:text-foreground",
+      )}
+    >
       {children}
     </button>
   );
@@ -303,7 +296,7 @@ function Chip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
     <button
       onClick={onClear}
-      className="flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs transition-colors hover:bg-accent"
+      className="flex items-center gap-1.5 rounded-full border border-border bg-transparent px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-gold/50 hover:text-foreground"
     >
       {label} <X className="size-3" />
     </button>

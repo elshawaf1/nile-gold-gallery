@@ -45,6 +45,8 @@ export const STATIC_DEMO_CATALOG: CatalogData = {
 
 export const STATIC_DEMO_RATES: GoldRatePayload = {
   rates: ratesSnapshot.rates,
+  buyRates: ratesSnapshot.buyRates,
+  available: true,
   live: false,
   updatedAt: ratesSnapshot.updatedAt,
   source: "static-demo",

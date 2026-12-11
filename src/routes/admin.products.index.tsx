@@ -20,7 +20,7 @@ export const Route = createFileRoute("/admin/products/")({
 
 function ProductsPage() {
   const { t, lang } = useI18n();
-  const { rates } = useGoldRates();
+  const { rates, available } = useGoldRates();
   const { categories } = useCatalog();
   const queryClient = useQueryClient();
   const products = useQuery({
@@ -91,7 +91,7 @@ function ProductsPage() {
                       {lang === "ar" ? product.titleAr : product.title}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {formatEGP(priceOf(product, rates))}
+                      {available ? formatEGP(priceOf(product, rates)) : "—"}
                     </div>
                   </td>
                   <td className="p-3">{labelForCategory(categories, product.category, lang)}</td>

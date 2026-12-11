@@ -1,48 +1,64 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
-const response = await fetch("https://goldbullioneg.com/", {
-  headers: { accept: "text/html" },
-  signal: AbortSignal.timeout(15000),
-});
+const FEED_URL = "https://getdaleelak.com/api/v1/feed.json?category=metals";
+const OUTPUT = new URL("../src/lib/static-demo-rates.json", import.meta.url);
+const ASSETS = {
+  "24K": "GOLD24K-EGP",
+  "21K": "GOLD21K-EGP",
+  "18K": "GOLD18K-EGP",
+};
 
-if (!response.ok) {
-  throw new Error(`Gold Bullion responded ${response.status}`);
-}
+const contact = process.env.DALEELAK_CONTACT ?? "https://github.com/elshawaf1/nile-gold-gallery";
 
-const html = await response.text();
-const rates = {};
-
-for (const [karat, displayKarat] of [
-  ["24K", "24"],
-  ["21K", "21"],
-  ["18K", "18"],
-]) {
-  const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) ?? [];
-  const row = rows.find((candidate) => {
-    const text = candidate.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ");
-    return new RegExp(`جرام\\s*عيار\\s*${displayKarat}(?:\\s|<)`, "i").test(text);
+try {
+  const response = await fetch(FEED_URL, {
+    headers: {
+      accept: "application/json",
+      "user-agent": "AlSafaAlMarwa/1.0 (+https://github.com/elshawaf1/nile-gold-gallery)",
+      "x-contact": contact,
+    },
+    signal: AbortSignal.timeout(15000),
   });
-  const cells = row?.match(/<td\b[^>]*>[\s\S]*?<\/td>/gi) ?? [];
-  const buyCell = cells.find((cell) => {
-    const attributes = cell.match(/^<td\b([^>]*)>/i)?.[1] ?? "";
-    const classes = attributes.match(/\bclass=["']([^"']*)["']/i)?.[1] ?? "";
-    const names = classes.split(/\s+/);
-    return names.includes("num") && !names.includes("td-arrow");
-  });
-  const attributes = buyCell?.match(/^<td\b([^>]*)>/i)?.[1] ?? "";
-  const value = attributes.match(/\bdata-val=["']([^"']+)["']/i)?.[1];
-  const rate = value ? Number(value.replace(/[,\s]/g, "")) : null;
 
-  if (rate === null || !Number.isFinite(rate) || rate <= 0) {
-    throw new Error(`Gold Bullion page did not contain a valid ${karat} buy rate`);
+  if (!response.ok) {
+    throw new Error(`Daleelak responded ${response.status}`);
   }
 
-  rates[karat] = rate;
+  const feed = await response.json();
+  const assets = Array.isArray(feed?.assets) ? feed.assets : [];
+  const rates = {};
+  const buyRates = {};
+
+  function positive(value) {
+    const parsed = typeof value === "string" ? Number(value.replace(/[,\s]/g, "")) : value;
+    return typeof parsed === "number" && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  for (const [karat, id] of Object.entries(ASSETS)) {
+    const asset = assets.find((candidate) => String(candidate?.id ?? "").toUpperCase() === id);
+    const rate =
+      positive(asset?.directions?.sell?.best?.value) ??
+      positive(asset?.global?.value) ??
+      positive(asset?.benchmark?.sell);
+    const buyRate =
+      positive(asset?.directions?.buy?.best?.value) ?? positive(asset?.benchmark?.buy);
+
+    if (rate === null) {
+      throw new Error(`Daleelak feed did not contain a valid ${karat} gold price`);
+    }
+    rates[karat] = rate;
+    if (buyRate !== null) buyRates[karat] = buyRate;
+  }
+
+  await writeFile(
+    OUTPUT,
+    `${JSON.stringify({ updatedAt: feed.generatedAt ?? new Date().toISOString(), rates, buyRates }, null, 2)}\n`,
+  );
+
+  console.log("Fetched Daleelak static demo rates:", rates, "buy:", buyRates);
+} catch (error) {
+  await readFile(OUTPUT, "utf8");
+  console.warn(
+    `Could not refresh Daleelak static rates (${error?.message ?? error}); keeping the last committed snapshot.`,
+  );
 }
-
-await writeFile(
-  new URL("../src/lib/static-demo-rates.json", import.meta.url),
-  `${JSON.stringify({ updatedAt: new Date().toISOString(), rates }, null, 2)}\n`,
-);
-
-console.log("Fetched Gold Bullion static demo rates:", rates);

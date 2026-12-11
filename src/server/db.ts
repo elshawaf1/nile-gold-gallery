@@ -1,13 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { DEFAULT_SETTINGS, SEED_CATEGORIES, SEED_PRICE_RANGES, SEED_PRODUCTS } from "./seed-data";
+import { DEFAULT_SETTINGS, SEED_CATEGORIES, SEED_PRICE_RANGES } from "./seed-data";
 
 const DATA_DIR = process.env["DATA_DIR"] ?? join(process.cwd(), "data");
 export const DB_PATH = process.env["DATABASE_PATH"] ?? join(DATA_DIR, "shop.db");
 export const UPLOAD_DIR = process.env["UPLOAD_DIR"] ?? join(DATA_DIR, "uploads");
-const SEED_IMAGES_DIR = join(process.cwd(), "src", "assets");
 
 function ensureDirs() {
   mkdirSync(DATA_DIR, { recursive: true });
@@ -71,6 +70,55 @@ function migrate(db: DatabaseSync) {
       status TEXT NOT NULL DEFAULT 'new',
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS business_days (
+      id TEXT PRIMARY KEY,
+      business_date TEXT NOT NULL UNIQUE,
+      opening_cents INTEGER NOT NULL CHECK (opening_cents >= 0),
+      total_sales_cents INTEGER NOT NULL DEFAULT 0,
+      total_purchases_cents INTEGER NOT NULL DEFAULT 0,
+      total_additions_cents INTEGER NOT NULL DEFAULT 0,
+      total_deductions_cents INTEGER NOT NULL DEFAULT 0,
+      closing_cents INTEGER NOT NULL,
+      sales_count INTEGER NOT NULL DEFAULT 0,
+      purchases_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK (
+        closing_cents = opening_cents + total_sales_cents - total_purchases_cents
+        + total_additions_cents - total_deductions_cents
+      )
+    );
+    CREATE TABLE IF NOT EXISTS ledger_transactions (
+      id TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL UNIQUE,
+      business_day_id TEXT NOT NULL REFERENCES business_days(id),
+      transaction_type TEXT NOT NULL CHECK (transaction_type IN ('sale', 'purchase')),
+      product_name TEXT NOT NULL CHECK (length(trim(product_name)) BETWEEN 1 AND 200),
+      weight_grams REAL NOT NULL CHECK (weight_grams > 0),
+      karat INTEGER NOT NULL CHECK (karat BETWEEN 1 AND 24),
+      amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+      gold_price REAL NOT NULL DEFAULT 0,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ledger_tx_day
+      ON ledger_transactions (business_day_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS safe_transactions (
+      id TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL UNIQUE,
+      business_day_id TEXT NOT NULL REFERENCES business_days(id),
+      movement_type TEXT NOT NULL CHECK (
+        movement_type IN ('opening', 'sale', 'purchase', 'manual_addition', 'manual_deduction')
+      ),
+      amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+      balance_before_cents INTEGER NOT NULL,
+      balance_after_cents INTEGER NOT NULL CHECK (balance_after_cents >= 0),
+      related_transaction_id TEXT UNIQUE REFERENCES ledger_transactions(id),
+      description TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_safe_tx_day
+      ON safe_transactions (business_day_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
     CREATE INDEX IF NOT EXISTS idx_enquiries_created ON enquiries(created_at DESC);
   `);
@@ -94,26 +142,7 @@ function migrate(db: DatabaseSync) {
   updateDefault.run("دكرنس، الدقهلية، مصر", "shop.addressAr", "خان الخليلي، الجمالية، القاهرة");
 }
 
-function seedImages() {
-  for (const product of SEED_PRODUCTS) {
-    const source = join(SEED_IMAGES_DIR, product.imageFile);
-    const target = join(UPLOAD_DIR, `seed-${product.imageFile}`);
-    try {
-      if (existsSync(source) && !existsSync(target)) copyFileSync(source, target);
-    } catch (error) {
-      console.error(`[db] Could not copy seed image ${product.imageFile}`, error);
-    }
-  }
-}
-
-function seedIfEmpty(db: DatabaseSync) {
-  const row = db.prepare("SELECT COUNT(*) AS count FROM products").get() as
-    { count: number } | undefined;
-  if (row && row.count > 0) return;
-
-  seedImages();
-  const now = new Date().toISOString();
-
+function seedDefaults(db: DatabaseSync) {
   const insertCategory = db.prepare(
     "INSERT OR IGNORE INTO categories (slug, label_en, label_ar, sort_order, active) VALUES (?, ?, ?, ?, 1)",
   );
@@ -137,32 +166,6 @@ function seedIfEmpty(db: DatabaseSync) {
 
   const insertSetting = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) insertSetting.run(key, value);
-
-  const insertProduct = db.prepare(`
-    INSERT OR IGNORE INTO products
-      (id, title_en, title_ar, description_en, description_ar, category, karat, weight, making,
-       rating, reviews, image_url, in_stock, active, sort_order, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)
-  `);
-  SEED_PRODUCTS.forEach((product, index) => {
-    insertProduct.run(
-      product.id,
-      product.titleEn,
-      product.titleAr,
-      product.descriptionEn,
-      product.descriptionAr,
-      product.category,
-      product.karat,
-      product.weight,
-      product.making,
-      product.rating,
-      product.reviews,
-      `/api/uploads/seed-${product.imageFile}`,
-      index,
-      now,
-      now,
-    );
-  });
 }
 
 let instance: DatabaseSync | undefined;
@@ -177,7 +180,7 @@ export function getDb(): DatabaseSync {
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA foreign_keys = ON;");
   migrate(db);
-  seedIfEmpty(db);
+  seedDefaults(db);
   registry.__safaDb = db;
   instance = db;
   return db;

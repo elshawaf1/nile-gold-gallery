@@ -5,9 +5,9 @@ import { ArrowUpRight, Clock, Search, TrendingUp, X } from "lucide-react";
 import { labelForCategory, useCatalog } from "@/lib/catalog";
 import { useGoldRates } from "@/lib/gold-rates";
 import { useI18n } from "@/lib/i18n";
-import { priceOf } from "@/lib/products";
+import { goldPriceOf } from "@/lib/products";
 import { matchingCategories, searchProducts } from "@/lib/search";
-import { formatEGP } from "@/lib/shop";
+import { formatEGP, karatLabel } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
 const RECENT_KEY = "dahab-recent-searches";
@@ -32,7 +32,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 
 export function SearchBox() {
   const navigate = useNavigate();
-  const { rates } = useGoldRates();
+  const { rates, available } = useGoldRates();
   const { lang, t } = useI18n();
   const { products: catalogProducts, categories } = useCatalog();
   const popular = POPULAR[lang];
@@ -149,8 +149,8 @@ export function SearchBox() {
           runSearch(q);
         }}
         className={cn(
-          "flex h-11 overflow-hidden rounded-lg border border-border bg-card ring-2 ring-transparent transition-shadow",
-          open && "ring-gold",
+          "flex h-11 overflow-hidden rounded-full border border-border bg-surface/60 transition-colors focus-within:border-gold/60",
+          open && "border-gold/60",
         )}
       >
         <input
@@ -190,7 +190,7 @@ export function SearchBox() {
         <button
           type="submit"
           aria-label={t("search.submit")}
-          className="grid w-12 place-items-center bg-gold text-gold-foreground"
+          className="grid w-10 place-items-center text-muted-foreground transition-colors hover:text-gold-strong"
         >
           <Search className="size-5" />
         </button>
@@ -297,13 +297,15 @@ export function SearchBox() {
                             <Highlight text={p.title} query={term} />
                           </span>
                           <span className="block text-xs text-muted-foreground">
-                            {p.karat} · {p.weight}
+                            {karatLabel(p.karat, lang)} · {p.weight}
                             {t("unit.g")} · {labelForCategory(categories, p.category, lang)}
                           </span>
                         </span>
-                        <span className="shrink-0 text-sm font-semibold">
-                          {formatEGP(priceOf(p, rates), lang)}
-                        </span>
+                        {available && (
+                          <span className="shrink-0 text-sm font-semibold">
+                            {formatEGP(goldPriceOf(p, rates), lang)}
+                          </span>
+                        )}
                       </button>
                     </li>
                   ))}

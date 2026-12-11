@@ -38,3 +38,14 @@ export function priceBreakdown(
 export function priceOf(product: PricedProduct, rates: Record<Karat, number> = GOLD_RATES): number {
   return priceBreakdown(product, rates).total;
 }
+
+/**
+ * Gold value only (weight × karat rate), excluding workmanship.
+ * Storefront prices use this basis and show a "price excludes workmanship" note.
+ */
+export function goldPriceOf(
+  product: PricedProduct,
+  rates: Record<Karat, number> = GOLD_RATES,
+): number {
+  return priceBreakdown(product, rates).gold;
+}

@@ -32,11 +32,13 @@ function WishlistPage() {
   const items = products.filter((product) => ids.includes(product.id));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="container-page py-10 lg:py-14">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
         <div>
           <p className="eyebrow mb-2 text-gold-strong">Al-Safa Al-Marwa</p>
-          <h1 className="font-sans text-2xl font-semibold sm:text-3xl">{t("wishlist.title")}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            {t("wishlist.title")}
+          </h1>
           <p className="text-sm text-muted-foreground">
             {t("wishlist.items", { n: items.length })}
           </p>
@@ -57,7 +59,7 @@ function WishlistPage() {
           </Button>
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
           {items.map((p, i) => (
             <Reveal key={p.id} delay={(i % 4) * 70} className="h-full">
               <ProductCard product={p} />

@@ -7,14 +7,17 @@ import { ThemeToggle } from "@/components/store/ThemeToggle";
 import { useGoldRates } from "@/lib/gold-rates";
 import { useI18n } from "@/lib/i18n";
 import { useCatalog, labelForCategory } from "@/lib/catalog";
-import { formatEGP, whatsappLink, type Karat } from "@/lib/shop";
+import { formatEGP, karatLabel, whatsappLink, type Karat } from "@/lib/shop";
+
+const KARAT_ORDER: Karat[] = ["18K", "21K", "24K"];
 import { cn } from "@/lib/utils";
 import { useWishlist } from "@/lib/wishlist";
 
 export function SiteHeader() {
   const { count: saved } = useWishlist();
-  const { rates, live, source } = useGoldRates();
+  const { rates, buyRates, available, live, source } = useGoldRates();
   const { lang, t, toggle } = useI18n();
+  const liveSourceLabel = source === "daleelak.com" ? t("gold.source.daleelak") : t("gold.live");
   const { categories, settings: shop } = useCatalog();
   const [scrolled, setScrolled] = useState(false);
 
@@ -28,86 +31,136 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-border/70 bg-background/85 text-foreground backdrop-blur-xl transition-shadow duration-300",
+        "sticky top-0 z-40 border-b border-border/60 bg-background/85 text-foreground backdrop-blur-xl transition-shadow duration-300",
         scrolled && "shadow-[var(--shadow-card)]",
       )}
     >
-      {/* Today's gold rate */}
-      <div className="border-b border-border/60 bg-muted/60">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 overflow-x-auto whitespace-nowrap px-4 py-1.5 text-[11px] sm:text-xs">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="relative flex size-2">
+      {/* Live gold price ticker */}
+      <div className="border-b border-border/40 bg-surface/50">
+        <div className="container-page flex items-center gap-3 py-2 text-[11px] sm:text-xs">
+          <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+            <span className="relative flex size-1.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-gold opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-gold" />
+              <span className="relative inline-flex size-1.5 rounded-full bg-gold" />
             </span>
-            {t("gold.today")}
+            <span className="hidden font-medium tracking-wide sm:inline">{t("gold.today")}</span>
             <span
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px]",
-                live ? "bg-gold/15 text-gold-strong" : "bg-muted text-muted-foreground",
+                "text-[10px] uppercase tracking-[0.14em]",
+                live ? "text-gold-strong" : "text-muted-foreground",
               )}
             >
               {source === "static-demo"
                 ? t("gold.snapshot")
                 : source === "manual"
                   ? t("gold.manual")
-                  : live
-                    ? t("gold.live")
-                    : t("gold.offline")}
+                  : !available
+                    ? t("gold.unavailable")
+                    : live
+                      ? liveSourceLabel
+                      : t("gold.offline")}
             </span>
           </span>
-          {(Object.keys(rates) as Karat[]).map((k) => (
-            <span key={k}>
-              <span className="font-semibold text-gold-strong">{k}</span>{" "}
-              {formatEGP(rates[k], lang)}
-            </span>
-          ))}
+          <div
+            dir="ltr"
+            className={cn("relative min-w-0 flex-1", available && "ticker overflow-hidden")}
+          >
+            {available ? (
+              <div className="ticker-track flex w-max items-center">
+                {[0, 1, 2, 3, 4, 5].map((copy) => (
+                  <div key={copy} className="flex items-center" aria-hidden={copy > 0}>
+                    {KARAT_ORDER.map((k) => (
+                      <span
+                        key={k}
+                        dir={lang === "ar" ? "rtl" : "ltr"}
+                        className="mx-1 inline-flex items-center gap-3 rounded-full border border-border/60 bg-background/70 px-3 py-1.5"
+                      >
+                        <span className="font-display text-[12px] font-semibold tracking-wide text-gold-strong">
+                          {karatLabel(k, lang)}
+                        </span>
+                        <span aria-hidden className="h-7 w-px bg-border/70" />
+                        <span className="flex items-center gap-4">
+                          <span className="flex flex-col items-center leading-none">
+                            <span className="text-[9px] tracking-[0.08em] text-muted-foreground">
+                              {t("gold.sell")}
+                            </span>
+                            <span className="mt-1 text-[12px] font-semibold tabular-nums text-foreground">
+                              {formatEGP(rates[k], lang)}
+                            </span>
+                          </span>
+                          <span className="flex flex-col items-center leading-none">
+                            <span className="text-[9px] tracking-[0.08em] text-muted-foreground">
+                              {t("gold.buy")}
+                            </span>
+                            <span className="mt-1 text-[12px] font-semibold tabular-nums text-gold-strong">
+                              {formatEGP(buyRates[k] ?? rates[k], lang)}
+                            </span>
+                          </span>
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p dir="auto" className="truncate px-3 text-muted-foreground">
+                {t("gold.unavailable")}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-        <Link to="/" className="shrink-0 font-display text-3xl leading-none">
-          <span className="gold-text">{shop.nameAr}</span>
-          <span className="mx-1 text-gold">·</span>
-          <span className="hidden text-lg text-muted-foreground sm:inline">{shop.name}</span>
+      <div className="container-page flex flex-wrap items-center gap-x-5 gap-y-3 py-3.5">
+        <Link to="/" className="group flex shrink-0 items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-full border border-gold/40 transition-colors group-hover:border-gold">
+            <span className="size-2 rotate-45 bg-gold transition-transform duration-500 group-hover:rotate-[135deg]" />
+          </span>
+          <span className="leading-none">
+            <span className="block font-display text-xl tracking-tight text-foreground">
+              {shop.nameAr}
+            </span>
+            <span className="mt-1 block text-[9px] uppercase tracking-[0.26em] text-muted-foreground">
+              {shop.name}
+            </span>
+          </span>
         </Link>
 
-        <SearchBox />
+        <div className="order-last w-full basis-full md:order-none md:mx-auto md:w-auto md:max-w-md md:basis-auto md:flex-1">
+          <SearchBox />
+        </div>
 
-        <div className="ms-auto flex items-center gap-1 md:ms-0">
+        <div className="ms-auto flex items-center gap-0.5 md:ms-0">
           <ThemeToggle />
           <button
             type="button"
             onClick={toggle}
             aria-label={t("lang.aria")}
-            className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors hover:bg-accent"
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Languages className="size-5 text-gold-strong" />
+            <Languages className="size-5" />
             <span className="hidden sm:inline">{t("lang.switch")}</span>
           </button>
           <a
             href={whatsappLink(t("whatsapp.greeting"), shop.whatsapp)}
             target="_blank"
             rel="noreferrer"
-            className="hidden items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-accent lg:flex"
+            className="hidden items-center gap-1.5 rounded-full px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
           >
-            <MessageCircle className="size-5 text-gold-strong" />
-            <span className="leading-tight">
-              <span className="block text-[11px] text-muted-foreground">{t("help.need")}</span>
-              {t("action.whatsapp")}
-            </span>
+            <MessageCircle className="size-5" />
+            <span>{t("action.whatsapp")}</span>
           </a>
           <Link
             to="/wishlist"
             aria-label={t("wishlist.open", { n: saved })}
-            className="relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-accent [&.active]:text-gold-strong"
+            className="relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground [&.active]:text-gold-strong"
           >
             <span className="relative">
-              <Heart className="size-6" />
+              <Heart className="size-5" />
               {saved > 0 && (
                 <span
                   key={saved}
-                  className="animate-pop absolute -end-2 -top-2 grid min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-bold text-gold-foreground"
+                  className="animate-pop absolute -end-2 -top-2 grid min-w-[1.125rem] place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-foreground"
                 >
                   {saved}
                 </span>
@@ -118,12 +171,12 @@ export function SiteHeader() {
         </div>
       </div>
 
-      <nav className="border-t border-border/60 bg-card/60">
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto whitespace-nowrap px-2 py-1.5 text-sm">
+      <nav className="border-t border-border/40">
+        <div className="container-page flex gap-6 overflow-x-auto text-sm">
           <Link
             to="/"
             activeOptions={{ exact: true, includeSearch: true }}
-            className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent [&.active]:text-gold-strong"
+            className="shrink-0 border-b-2 border-transparent py-3 text-muted-foreground transition-colors hover:text-foreground [&.active]:border-gold [&.active]:text-foreground"
           >
             {t("nav.all")}
           </Link>
@@ -133,7 +186,7 @@ export function SiteHeader() {
               to="/"
               search={{ category: c.slug }}
               activeOptions={{ includeSearch: true }}
-              className="rounded-md px-3 py-1.5 transition-colors hover:bg-accent [&.active]:text-gold-strong"
+              className="shrink-0 border-b-2 border-transparent py-3 text-muted-foreground transition-colors hover:text-foreground [&.active]:border-gold [&.active]:text-foreground"
             >
               {labelForCategory(categories, c.slug, lang)}
             </Link>

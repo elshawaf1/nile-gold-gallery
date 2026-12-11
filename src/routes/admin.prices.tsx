@@ -33,7 +33,7 @@ function PricesPage() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const { rateOverride } = useCatalog();
-  const { rates: liveRates } = useGoldRates();
+  const { rates: liveRates, available } = useGoldRates();
 
   const [enabled, setEnabled] = useState(rateOverride.enabled);
   const [rates, setRates] = useState<Record<Karat, string>>({
@@ -78,9 +78,9 @@ function PricesPage() {
         data: {
           enabled,
           rates: {
-            "24K": Number(rates["24K"]) || liveRates["24K"],
-            "21K": Number(rates["21K"]) || liveRates["21K"],
-            "18K": Number(rates["18K"]) || liveRates["18K"],
+            "24K": Number(rates["24K"]) || liveRates["24K"] || 0,
+            "21K": Number(rates["21K"]) || liveRates["21K"] || 0,
+            "18K": Number(rates["18K"]) || liveRates["18K"] || 0,
           },
         },
       }),
@@ -147,7 +147,9 @@ function PricesPage() {
                   value={rates[karat]}
                   onChange={(e) => setRates((prev) => ({ ...prev, [karat]: e.target.value }))}
                 />
-                <span className="text-xs text-muted-foreground">{formatEGP(liveRates[karat])}</span>
+                <span className="text-xs text-muted-foreground">
+                  {available ? formatEGP(liveRates[karat]) : "—"}
+                </span>
               </Field>
             ))}
           </div>

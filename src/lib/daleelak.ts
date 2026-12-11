@@ -17,9 +17,16 @@ type DaleelakAsset = {
         seller?: unknown;
       } | null;
     } | null;
+    buy?: {
+      best?: {
+        value?: unknown;
+        seller?: unknown;
+      } | null;
+    } | null;
   } | null;
   benchmark?: {
     sell?: unknown;
+    buy?: unknown;
   } | null;
   global?: {
     value?: unknown;
@@ -32,7 +39,10 @@ type DaleelakFeed = {
 };
 
 export type DaleelakRates = {
+  /** What a buyer pays at the best licensed seller ("بيع" for the shop). */
   rates: Record<Karat, number>;
+  /** What a seller receives ("شراء" for the shop); may be missing. */
+  buyRates: Partial<Record<Karat, number>>;
   updatedAt: string;
   sellers: Partial<Record<Karat, string>>;
 };
@@ -55,9 +65,10 @@ function positiveNumber(value: unknown): number | null {
 /**
  * Extracts the local Egyptian customer price per gram for 24K/21K/18K.
  *
- * Daleelak defines `sell` as what a buyer pays at the licensed seller, so that
- * side is used first. `global` is the converted world price and is only a
- * fallback when the seller table is unavailable.
+ * Daleelak defines `sell` as what a buyer pays at the licensed seller and `buy`
+ * as what a seller receives, so those sides map to the shop's بيع/شراء prices.
+ * `global` is the converted world price and is only a fallback when the seller
+ * table is unavailable.
  */
 export function parseDaleelakRates(feed: unknown): DaleelakRates | null {
   if (!feed || typeof feed !== "object") return null;
@@ -65,6 +76,7 @@ export function parseDaleelakRates(feed: unknown): DaleelakRates | null {
   if (!Array.isArray(assets)) return null;
 
   const rates = {} as Record<Karat, number>;
+  const buyRates: Partial<Record<Karat, number>> = {};
   const sellers: Partial<Record<Karat, string>> = {};
 
   for (const [karat, assetId] of Object.entries(ASSET_FOR_KARAT) as Array<[Karat, string]>) {
@@ -85,6 +97,10 @@ export function parseDaleelakRates(feed: unknown): DaleelakRates | null {
     if (value === null) return null;
     rates[karat] = value;
 
+    const buy = asset.directions?.buy?.best;
+    const buyValue = positiveNumber(buy?.value) ?? positiveNumber(asset.benchmark?.buy);
+    if (buyValue !== null) buyRates[karat] = buyValue;
+
     if (typeof sell?.seller === "string" && sell.seller.trim()) {
       sellers[karat] = sell.seller.trim();
     }
@@ -92,6 +108,7 @@ export function parseDaleelakRates(feed: unknown): DaleelakRates | null {
 
   return {
     rates,
+    buyRates,
     updatedAt:
       typeof generatedAt === "string" && generatedAt ? generatedAt : new Date().toISOString(),
     sellers,

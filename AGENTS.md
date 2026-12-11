@@ -17,5 +17,9 @@ Al-Safa Al-Marwa gold gallery — TanStack Start + React 19 + Tailwind v4.
 - Catalog data (products, categories, price ranges, settings) lives in SQLite via `node:sqlite`
   (`src/server/db.ts`) and is exposed to the UI through `CatalogProvider` in `src/lib/catalog.tsx`.
   `data/` (database + uploads) is git-ignored and seeded automatically on first run.
+- The accounts/safe ledger lives in the same SQLite DB. Business rules are in
+  `src/server/ledger.server.ts` (atomic transactions, `request_id` idempotency, Cairo business
+  day, integer piastre money columns); server functions in `src/server/ledger.ts` guard every
+  call with `requireAdmin()`. UI routes are `src/routes/admin.ledger.*.tsx`.
 - Generated files such as `src/routeTree.gen.ts` are not edited by hand.
 - Before finishing a change run `npm run typecheck`, `npm run lint` and `npm test`.

@@ -11,48 +11,45 @@ export function SiteFooter() {
   const hours = lang === "ar" ? shop.hoursAr : shop.hours;
 
   return (
-    <footer className="relative mt-20 overflow-hidden border-t border-gold/20 bg-ink text-ink-foreground">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold to-transparent" />
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="mt-20 border-t border-border/60 bg-ink text-ink-foreground">
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
         <div>
-          <p className="font-display text-3xl">
-            <span className="gold-text">{shop.nameAr}</span>
-            <span className="mx-1 text-gold">·</span>
-            <span className="text-xl text-ink-foreground/85">{shop.name}</span>
+          <p className="font-display text-2xl tracking-tight">
+            <span className="text-ink-foreground">{shop.nameAr}</span>
+            <span className="mx-2 text-gold/60">·</span>
+            <span className="text-lg text-ink-foreground/70">{shop.name}</span>
           </p>
-          <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-foreground/60">
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-foreground/55">
             {lang === "ar" ? shop.taglineAr : shop.tagline}
           </p>
-          <div className="mt-5 flex gap-2">
-            <span className="h-1 w-10 rounded-full bg-gold" />
-            <span className="h-1 w-4 rounded-full bg-gold/50" />
-            <span className="h-1 w-2 rounded-full bg-gold/25" />
-          </div>
-        </div>
-        <FooterItem icon={<MapPin />} label={t("footer.visit")} value={address} />
-        <FooterItem icon={<Clock />} label={t("footer.hours")} value={hours} />
-        <div className="space-y-3 text-sm">
-          <a
-            href={`tel:${shop.phone.replace(/\s/g, "")}`}
-            className="flex items-center gap-2 transition-colors hover:text-gold"
-          >
-            <Phone className="size-4 text-gold" /> {shop.phone}
-          </a>
           <a
             href={whatsappLink(t("whatsapp.hello"), shop.whatsapp)}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 transition-colors hover:text-gold"
+            className="mt-6 inline-flex items-center gap-2 rounded-full border border-ink-foreground/15 px-4 py-2 text-xs font-medium text-ink-foreground/85 transition-colors hover:border-gold/60 hover:text-gold"
           >
-            <MessageCircle className="size-4 text-gold" /> {t("footer.whatsapp")}
+            <MessageCircle className="size-4" />
+            {t("footer.whatsapp")}
           </a>
         </div>
+
+        <FooterItem icon={<MapPin />} label={t("footer.visit")} value={address} />
+        <FooterItem icon={<Clock />} label={t("footer.hours")} value={hours} />
       </div>
+
       <div className="border-t border-ink-foreground/10">
-        <p className="mx-auto max-w-7xl px-4 py-5 text-xs leading-relaxed text-ink-foreground/45">
-          © {new Date().getFullYear()} {lang === "ar" ? shop.nameAr : shop.name}.{" "}
-          {t("footer.rights")}
-        </p>
+        <div className="container-page flex flex-col gap-3 py-5 text-xs text-ink-foreground/45 sm:flex-row sm:items-center sm:justify-between">
+          <p className="leading-relaxed">
+            © {new Date().getFullYear()} {lang === "ar" ? shop.nameAr : shop.name}.{" "}
+            {t("footer.rights")}
+          </p>
+          <a
+            href={`tel:${shop.phone.replace(/\s/g, "")}`}
+            className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-gold"
+          >
+            <Phone className="size-3.5" /> {shop.phone}
+          </a>
+        </div>
       </div>
     </footer>
   );
@@ -68,14 +65,12 @@ function FooterItem({
   value: string;
 }) {
   return (
-    <div className="flex gap-3 text-sm">
-      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-gold/10 text-gold [&_svg]:size-4">
-        {icon}
-      </span>
-      <div>
-        <p className="text-xs uppercase tracking-wider text-ink-foreground/50">{label}</p>
-        <p className="mt-1 leading-relaxed text-ink-foreground/90">{value}</p>
-      </div>
+    <div className="text-sm">
+      <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-ink-foreground/40">
+        <span className="text-gold [&_svg]:size-3.5">{icon}</span>
+        {label}
+      </p>
+      <p className="mt-2 leading-relaxed text-ink-foreground/85">{value}</p>
     </div>
   );
 }
